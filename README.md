@@ -9,7 +9,7 @@ AquaConnect (built for Bhopal) closes the loop between residents and the water u
 ![Flask](https://img.shields.io/badge/ML-Flask%20%2B%20scikit--learn-000000?logo=flask&logoColor=white)
 ![Docker](https://img.shields.io/badge/Orchestration-Docker%20Compose-2496ED?logo=docker&logoColor=white)
 
-**Live:** [app](https://aquaconnect-6a6a8.web.app) (Firebase Hosting) · [API](https://aquaconnect-api.onrender.com/health) · [ML service](https://aquaconnect-ml.onrender.com/health) (both on Render — free tier, allow ~30–50s to wake from cold start).
+**Live:** [app](https://aquaconnect-jayesh-213.web.app) (Firebase Hosting) · [API](https://aquaconnect-api.onrender.com/health) · [ML service](https://aquaconnect-ml.onrender.com/health) (both on Render — free tier, allow ~30–50s to wake from cold start).
 
 ## Engineering highlights
 
@@ -155,7 +155,7 @@ AquaConnect is deployed and running across two platforms:
 
 | Layer | Host | URL |
 |---|---|---|
-| Frontend (SPA) | Firebase Hosting | https://aquaconnect-6a6a8.web.app |
+| Frontend (SPA) | Firebase Hosting | https://aquaconnect-jayesh-213.web.app |
 | API | Render | https://aquaconnect-api.onrender.com |
 | ML service | Render | https://aquaconnect-ml.onrender.com |
 | Postgres | Render (managed) | — |

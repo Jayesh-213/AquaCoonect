@@ -1,6 +1,7 @@
 {
   "projects": {
-    "aquaconnect": "aquaconnect-6a6a8"
+    "default": "aquaconnect-jayesh-213",
+    "aquaconnect": "aquaconnect-jayesh-213"
   },
   "targets": {},
   "etags": {}
