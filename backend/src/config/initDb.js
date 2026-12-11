@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE TABLE IF NOT EXISTS complaints (
     id SERIAL PRIMARY KEY,
     user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    assigned_to INTEGER REFERENCES users(id) ON DELETE SET NULL,
     title VARCHAR(200) NOT NULL,
     description TEXT,
     issue_type VARCHAR(50) NOT NULL,
@@ -26,8 +27,10 @@ CREATE TABLE IF NOT EXISTS complaints (
     longitude DECIMAL(11, 8) NOT NULL,
     address TEXT,
     image_urls TEXT[],
-    status VARCHAR(20) DEFAULT 'pending' CONSTRAINT chk_complaints_status CHECK (status IN ('pending', 'in_progress', 'resolved')),
+    status VARCHAR(20) DEFAULT 'pending' CONSTRAINT chk_complaints_status CHECK (status IN ('pending', 'in_progress', 'resolved', 'closed')),
     priority_score INTEGER CONSTRAINT chk_complaints_priority_score CHECK (priority_score BETWEEN 1 AND 100),
+    risk_factors TEXT[] DEFAULT '{}',
+    ml_fallback BOOLEAN DEFAULT false,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
@@ -35,6 +38,7 @@ CREATE TABLE IF NOT EXISTS complaints (
 CREATE INDEX IF NOT EXISTS idx_complaints_priority ON complaints (priority_score DESC);
 CREATE INDEX IF NOT EXISTS idx_complaints_status ON complaints (status);
 CREATE INDEX IF NOT EXISTS idx_complaints_user_id ON complaints (user_id);
+CREATE INDEX IF NOT EXISTS idx_complaints_assigned_to ON complaints (assigned_to);
 CREATE INDEX IF NOT EXISTS idx_complaints_issue_type ON complaints (issue_type);
 
 CREATE OR REPLACE FUNCTION update_updated_at_column()
@@ -82,13 +86,18 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash VARCHAR(255);
 ALTER TABLE users DROP CONSTRAINT IF EXISTS chk_users_role;
 ALTER TABLE users ADD CONSTRAINT chk_users_role CHECK (role IN ('citizen', 'officer', 'admin'));
 
+ALTER TABLE complaints ADD COLUMN IF NOT EXISTS assigned_to INTEGER REFERENCES users(id) ON DELETE SET NULL;
+ALTER TABLE complaints ADD COLUMN IF NOT EXISTS risk_factors TEXT[] DEFAULT '{}';
+ALTER TABLE complaints ADD COLUMN IF NOT EXISTS ml_fallback BOOLEAN DEFAULT false;
+
 ALTER TABLE complaints DROP CONSTRAINT IF EXISTS chk_complaints_status;
-ALTER TABLE complaints ADD CONSTRAINT chk_complaints_status CHECK (status IN ('pending', 'in_progress', 'resolved'));
+ALTER TABLE complaints ADD CONSTRAINT chk_complaints_status CHECK (status IN ('pending', 'in_progress', 'resolved', 'closed'));
 
 ALTER TABLE complaints DROP CONSTRAINT IF EXISTS chk_complaints_priority_score;
 ALTER TABLE complaints ADD CONSTRAINT chk_complaints_priority_score CHECK (priority_score BETWEEN 1 AND 100);
 
 CREATE INDEX IF NOT EXISTS idx_complaints_user_id ON complaints(user_id);
+CREATE INDEX IF NOT EXISTS idx_complaints_assigned_to ON complaints(assigned_to);
 CREATE INDEX IF NOT EXISTS idx_complaints_issue_type ON complaints(issue_type);
 CREATE INDEX IF NOT EXISTS idx_responses_complaint_id ON responses(complaint_id);
 `;

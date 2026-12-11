@@ -23,7 +23,13 @@ def get_risk_level(score):
 
 @bp.route("/health", methods=["GET"])
 def health():
-    return jsonify({"status": "healthy", "service": "aquaconnect-ml"})
+    if scorer.model is None:
+        scorer.load_model()
+    return jsonify({
+        "status": "healthy",
+        "service": "aquaconnect-ml",
+        "model_mode": "random_forest" if scorer.model is not None else "rule_based",
+    })
 
 
 @bp.route("/predict/priority", methods=["POST"])
@@ -45,7 +51,17 @@ def predict_priority():
                 "priority_score": priority_score,
                 "risk_level": get_risk_level(priority_score),
                 "explanation": explanation,
+                "model_mode": "random_forest" if scorer.model is not None else "rule_based",
                 "factors_considered": list(features.keys()),
+                "environmental_data": {
+                    "soil_type": geo_data.get("soil_type"),
+                    "rainfall_mm": geo_data.get("rainfall"),
+                    "wind_speed_kmh": geo_data.get("wind_speed"),
+                    "temperature_c": geo_data.get("temperature"),
+                    "humidity_percent": geo_data.get("humidity"),
+                    "elevation_m": geo_data.get("elevation"),
+                    "proximity_to_water_bodies_m": int(round(geo_data.get("proximity_to_water", 0))),
+                },
             }
         )
     except Exception as exc:  # noqa: BLE001 - surface a clean 500 to the caller

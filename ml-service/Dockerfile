@@ -4,9 +4,10 @@ FROM python:3.11-slim
 WORKDIR /app
 
 COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --default-timeout=1000 --no-cache-dir -r requirements.txt
 
 COPY . .
+RUN python models/train_model.py
 
 EXPOSE 5000
 # Bind the platform-provided $PORT (Render) and default to 5000 locally.

@@ -6,6 +6,28 @@ const SORT_COLUMNS = {
     recent: 'created_at DESC',
 };
 
+async function attachResponses(rows) {
+    if (!rows || rows.length === 0) return rows;
+    const ids = rows.map((r) => r.id);
+    const responsesResult = await query(
+        `SELECT r.*, u.username AS officer_name
+           FROM responses r
+           LEFT JOIN users u ON r.officer_id = u.id
+          WHERE r.complaint_id = ANY($1::int[])
+          ORDER BY r.created_at DESC`,
+        [ids]
+    );
+    const grouped = new Map();
+    for (const resp of responsesResult.rows) {
+        if (!grouped.has(resp.complaint_id)) grouped.set(resp.complaint_id, []);
+        grouped.get(resp.complaint_id).push(resp);
+    }
+    for (const row of rows) {
+        row.responses = grouped.get(row.id) || [];
+    }
+    return rows;
+}
+
 const Complaint = {
     async create({
         user_id = null,
@@ -100,59 +122,87 @@ const Complaint = {
         }
     },
 
-    async setPriority(id, priorityScore) {
+    async setPriority(id, priorityScore, { riskFactors = [], mlFallback = false } = {}) {
         const result = await query(
             `UPDATE complaints
-                SET priority_score = $2, updated_at = CURRENT_TIMESTAMP
+                SET priority_score = $2,
+                    risk_factors = $3,
+                    ml_fallback = $4,
+                    updated_at = CURRENT_TIMESTAMP
               WHERE id = $1
              RETURNING *`,
-            [id, priorityScore]
+            [id, priorityScore, riskFactors, mlFallback]
         );
         return result.rows[0];
     },
 
-    async list({ status, sortBy = 'priority', page = 1, limit = 20 }) {
-        const order = SORT_COLUMNS[sortBy] || SORT_COLUMNS.priority;
+    async list({ status, sortBy = 'priority', page = 1, limit = 20, citizenId, officerId }) {
+        const orderMap = {
+            priority: 'c.priority_score DESC NULLS LAST, c.created_at DESC',
+            recent: 'c.created_at DESC',
+        };
+        const order = orderMap[sortBy] || orderMap.priority;
         const params = [];
-        let where = '';
+        const conditions = [];
+
         if (status) {
             params.push(status);
-            where = `WHERE status = $${params.length}`;
+            conditions.push(`c.status = $${params.length}`);
+        }
+
+        if (citizenId) {
+            params.push(citizenId);
+            conditions.push(`c.user_id = $${params.length}`);
+        } else if (officerId) {
+            params.push(officerId);
+            conditions.push(`(c.assigned_to = $${params.length} OR c.status = 'pending')`);
         }
 
         const offset = (Math.max(1, page) - 1) * limit;
         const queryParams = [...params, limit, offset];
+        const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
 
         const rowsResult = await query(
-            `SELECT * FROM complaints ${where}
+            `SELECT c.*,
+                    u.username AS reporter_name,
+                    o.username AS assigned_to_name
+               FROM complaints c
+               LEFT JOIN users u ON c.user_id = u.id
+               LEFT JOIN users o ON c.assigned_to = o.id
+               ${where}
               ORDER BY ${order}
               LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
             queryParams
         );
 
-        const countParams = status ? [status] : [];
+        const rows = await attachResponses(rowsResult.rows);
+
         const totalResult = await query(
-            `SELECT COUNT(*)::int AS total FROM complaints ${where}`,
-            countParams
+            `SELECT COUNT(*)::int AS total FROM complaints c ${where}`,
+            params
         );
 
         const total = totalResult.rows[0].total;
         const totalPages = Math.ceil(total / limit);
         const hasMore = page < totalPages;
 
-        return { rows: rowsResult.rows, total, totalPages, hasMore };
+        return { rows, total, totalPages, hasMore };
     },
 
     async listByUser(userId, { page = 1, limit = 20 }) {
-        const order = SORT_COLUMNS.recent;
         const offset = (Math.max(1, page) - 1) * limit;
 
         const rowsResult = await query(
-            `SELECT * FROM complaints WHERE user_id = $1
-              ORDER BY ${order}
+            `SELECT c.*, o.username AS assigned_to_name
+               FROM complaints c
+               LEFT JOIN users o ON c.assigned_to = o.id
+              WHERE c.user_id = $1
+              ORDER BY c.created_at DESC
               LIMIT $2 OFFSET $3`,
             [userId, limit, offset]
         );
+
+        const rows = await attachResponses(rowsResult.rows);
 
         const totalResult = await query(
             `SELECT COUNT(*)::int AS total FROM complaints WHERE user_id = $1`,
@@ -163,15 +213,16 @@ const Complaint = {
         const totalPages = Math.ceil(total / limit);
         const hasMore = page < totalPages;
 
-        return { rows: rowsResult.rows, total, totalPages, hasMore };
+        return { rows, total, totalPages, hasMore };
     },
 
     async getById(id) {
         const result = await query(
-            `SELECT c.*, u.username as reporter_name 
-             FROM complaints c 
-             LEFT JOIN users u ON c.user_id = u.id 
-             WHERE c.id = $1`,
+            `SELECT c.*, u.username AS reporter_name, o.username AS assigned_to_name
+               FROM complaints c
+               LEFT JOIN users u ON c.user_id = u.id
+               LEFT JOIN users o ON c.assigned_to = o.id
+              WHERE c.id = $1`,
             [id]
         );
         
@@ -179,10 +230,20 @@ const Complaint = {
         if (!complaint) return null;
 
         const responsesResult = await query(
-            `SELECT * FROM responses WHERE complaint_id = $1 ORDER BY created_at DESC`,
+            `SELECT r.*, u.username AS officer_name
+               FROM responses r
+               LEFT JOIN users u ON r.officer_id = u.id
+              WHERE r.complaint_id = $1
+              ORDER BY r.created_at DESC`,
             [id]
         );
         complaint.responses = responsesResult.rows;
+
+        const envResult = await query(
+            `SELECT * FROM environmental_data WHERE complaint_id = $1 ORDER BY recorded_at DESC LIMIT 1`,
+            [id]
+        );
+        complaint.environmental_data = envResult.rows[0] || null;
 
         return complaint;
     },
@@ -198,6 +259,17 @@ const Complaint = {
               WHERE id = $1
              RETURNING *`,
             [id, status]
+        );
+        return result.rows[0];
+    },
+
+    async assign(id, assignedTo) {
+        const result = await query(
+            `UPDATE complaints
+                SET assigned_to = $2, status = 'in_progress', updated_at = CURRENT_TIMESTAMP
+              WHERE id = $1
+             RETURNING *`,
+            [id, assignedTo]
         );
         return result.rows[0];
     },

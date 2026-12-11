@@ -125,9 +125,19 @@ class PriorityScorer:
         return self.model
 
     def load_model(self):
-        """Load a trained model if present; otherwise stay in rule-based mode."""
+        """Load a trained model if present; otherwise auto-train from bundled CSV."""
+        model_file = os.path.join(MODEL_DIR, "priority_model.pkl")
+        enc_file = os.path.join(MODEL_DIR, "encoders.pkl")
         try:
-            self.model = joblib.load(os.path.join(MODEL_DIR, "priority_model.pkl"))
-            self.encoders = joblib.load(os.path.join(MODEL_DIR, "encoders.pkl"))
+            self.model = joblib.load(model_file)
+            self.encoders = joblib.load(enc_file)
+            return
         except (OSError, ValueError):
-            self.model = None  # rule-based fallback
+            self.model = None
+
+        default_csv = os.path.join(os.path.dirname(__file__), "data", "training_data.csv")
+        if os.path.exists(default_csv):
+            try:
+                self.train_model(default_csv)
+            except Exception:
+                self.model = None  # rule-based fallback

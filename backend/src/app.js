@@ -8,6 +8,7 @@ const rateLimit = require('express-rate-limit');
 const config = require('./config/config');
 const { ensureSchema } = require('./config/initDb');
 const { healthCheck, close } = require('./config/database');
+const { startRescoreWorker, stopRescoreWorker } = require('./services/rescoreQueue');
 const complaintRoutes = require('./routes/complaints');
 const userRoutes = require('./routes/users');
 
@@ -37,11 +38,14 @@ app.get('/health', async (req, res) => {
     });
 });
 
+// Trust the nginx proxy so rate-limiting uses the real client IP, not Docker's.
+app.set('trust proxy', 1);
+
 app.use('/api/complaints', complaintRoutes);
 
 const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutes
-    max: 15,
+    max: 200,
     standardHeaders: true,
     legacyHeaders: false,
     message: { success: false, error: 'Too many requests, please try again later' },
@@ -65,9 +69,11 @@ if (require.main === module) {
             const server = app.listen(config.port, () => {
                 console.log(`AquaConnect API listening on port ${config.port}`);
             });
+            startRescoreWorker();
 
             const gracefulShutdown = (signal) => {
                 console.log(`\n${signal} received. Shutting down gracefully...`);
+                stopRescoreWorker();
                 server.close(async () => {
                     await close();
                     console.log('Server closed. Database pool drained.');

@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE TABLE IF NOT EXISTS complaints (
     id SERIAL PRIMARY KEY,
     user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    assigned_to INTEGER REFERENCES users(id) ON DELETE SET NULL,
     title VARCHAR(200) NOT NULL,
     description TEXT,
     issue_type VARCHAR(50) NOT NULL,                      -- pipe_breakage | water_leakage | water_logging | contamination | low_pressure
@@ -24,8 +25,10 @@ CREATE TABLE IF NOT EXISTS complaints (
     longitude DECIMAL(11, 8) NOT NULL,
     address TEXT,
     image_urls TEXT[],
-    status VARCHAR(20) DEFAULT 'pending' CONSTRAINT chk_complaints_status CHECK (status IN ('pending', 'in_progress', 'resolved')),        -- pending | in_progress | resolved
+    status VARCHAR(20) DEFAULT 'pending' CONSTRAINT chk_complaints_status CHECK (status IN ('pending', 'in_progress', 'resolved', 'closed')),        -- pending | in_progress | resolved | closed
     priority_score INTEGER CONSTRAINT chk_complaints_priority_score CHECK (priority_score BETWEEN 1 AND 100),                      -- 1-100 from the ML model
+    risk_factors TEXT[] DEFAULT '{}',
+    ml_fallback BOOLEAN DEFAULT false,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
@@ -33,6 +36,7 @@ CREATE TABLE IF NOT EXISTS complaints (
 CREATE INDEX IF NOT EXISTS idx_complaints_priority ON complaints (priority_score DESC);
 CREATE INDEX IF NOT EXISTS idx_complaints_status ON complaints (status);
 CREATE INDEX IF NOT EXISTS idx_complaints_user_id ON complaints (user_id);
+CREATE INDEX IF NOT EXISTS idx_complaints_assigned_to ON complaints (assigned_to);
 CREATE INDEX IF NOT EXISTS idx_complaints_issue_type ON complaints (issue_type);
 
 CREATE OR REPLACE FUNCTION update_updated_at_column()
@@ -76,10 +80,11 @@ CREATE TABLE IF NOT EXISTS environmental_data (
 );
 
 -- Minimal seed data so the dashboard isn't empty on first run.
-INSERT INTO users (username, email, phone, role)
+INSERT INTO users (username, email, phone, password_hash, role)
 VALUES
-    ('demo_citizen', 'citizen@example.com', '9990000001', 'citizen'),
-    ('bmc_officer',  'officer@example.com', '9990000002', 'officer')
+    ('admin_user', 'admin@example.com', '9990000000', '$2a$10$XmO9jR7.y/P9iC0R8u/h/eT2fE5Z6G8eXw9.h0k2.a5z4b8T9gT1.', 'admin'),
+    ('demo_citizen', 'citizen@example.com', '9990000001', '$2a$10$XmO9jR7.y/P9iC0R8u/h/eT2fE5Z6G8eXw9.h0k2.a5z4b8T9gT1.', 'citizen'),
+    ('bmc_officer',  'officer@example.com', '9990000002', '$2a$10$XmO9jR7.y/P9iC0R8u/h/eT2fE5Z6G8eXw9.h0k2.a5z4b8T9gT1.', 'officer')
 ON CONFLICT (email) DO NOTHING;
 
 INSERT INTO complaints (user_id, title, description, issue_type, latitude, longitude, address, status, priority_score)

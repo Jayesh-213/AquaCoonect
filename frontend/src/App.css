@@ -1,14 +1,263 @@
 /* frontend/src/App.css */
-/* Background, colors and fonts are driven by the MUI theme (src/theme.js). */
-body {
-    margin: 0;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
+
+/* ─── Reset & Globals ─────────────────────────────────────────── */
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
 }
 
-/* Rounded, glass-framed Leaflet map. */
-.leaflet-container {
+/* Inter font from Google Fonts */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+
+/* ─── KPI Cards ───────────────────────────────────────────────── */
+.kpi-card {
+    position: relative;
+    overflow: hidden;
+    border-radius: 20px;
+    padding: 24px;
+    color: #fff;
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+.kpi-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25);
+}
+.kpi-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.12), transparent);
+    pointer-events: none;
+}
+.kpi-card .kpi-number {
+    font-size: 2.5rem;
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: -0.03em;
+}
+.kpi-card .kpi-label {
+    font-size: 0.85rem;
+    font-weight: 500;
+    opacity: 0.85;
+    margin-top: 4px;
+}
+.kpi-card .kpi-icon {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    opacity: 0.25;
+    font-size: 3.5rem;
+}
+
+/* Gradient backgrounds for KPI cards */
+.kpi-total {
+    background: linear-gradient(135deg, #1e3a8a, #3b5bb5);
+    box-shadow: 0 8px 30px rgba(30, 58, 138, 0.35);
+}
+.kpi-pending {
+    background: linear-gradient(135deg, #c2410c, #ea580c);
+    box-shadow: 0 8px 30px rgba(234, 88, 12, 0.3);
+}
+.kpi-inprogress {
+    background: linear-gradient(135deg, #b45309, #d97706);
+    box-shadow: 0 8px 30px rgba(217, 119, 6, 0.3);
+}
+.kpi-resolved {
+    background: linear-gradient(135deg, #047857, #10b981);
+    box-shadow: 0 8px 30px rgba(16, 185, 129, 0.3);
+}
+
+/* ─── Glass Cards ─────────────────────────────────────────────── */
+.glass-card {
+    background: rgba(255, 255, 255, 0.55);
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    border-radius: 20px;
+    box-shadow: 0 20px 50px rgba(4, 30, 45, 0.28);
+    padding: 24px;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.glass-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 24px 55px rgba(4, 30, 45, 0.32);
+}
+.glass-card-title {
+    font-weight: 700;
+    font-size: 1.05rem;
+    color: #0d1b33;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* ─── Map Container ───────────────────────────────────────────── */
+.map-wrapper {
+    position: relative;
+    border-radius: 20px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    box-shadow: 0 20px 50px rgba(4, 30, 45, 0.28);
+}
+.map-wrapper .leaflet-container {
+    border-radius: 20px;
+    background: #0f2547;
+}
+
+/* Map filter panel */
+.map-filter-panel {
+    position: absolute;
+    top: 16px;
+    left: 16px;
+    z-index: 1000;
+    width: 260px;
+    max-height: calc(100% - 32px);
+    overflow-y: auto;
+    background: rgba(255, 255, 255, 0.85);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
     border-radius: 16px;
     border: 1px solid rgba(255, 255, 255, 0.6);
-    box-shadow: 0 10px 30px rgba(4, 30, 45, 0.2);
+    box-shadow: 0 12px 35px rgba(0, 0, 0, 0.15);
+    padding: 16px;
+}
+
+/* Map legend */
+.map-legend {
+    position: absolute;
+    bottom: 16px;
+    right: 16px;
+    z-index: 1000;
+    background: rgba(255, 255, 255, 0.85);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.5);
+    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.12);
+    padding: 12px 16px;
+}
+
+/* ─── Chart Containers ────────────────────────────────────────── */
+.chart-container {
+    width: 100%;
+    min-height: 300px;
+}
+.chart-container .recharts-wrapper {
+    margin: 0 auto;
+}
+
+/* ─── Animations ──────────────────────────────────────────────── */
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+@keyframes countUp {
+    from {
+        opacity: 0;
+        transform: scale(0.5);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+.animate-in {
+    animation: fadeInUp 0.5s ease forwards;
+}
+.animate-in:nth-child(1) { animation-delay: 0s; }
+.animate-in:nth-child(2) { animation-delay: 0.1s; }
+.animate-in:nth-child(3) { animation-delay: 0.2s; }
+.animate-in:nth-child(4) { animation-delay: 0.3s; }
+.animate-in:nth-child(5) { animation-delay: 0.4s; }
+.animate-in:nth-child(6) { animation-delay: 0.5s; }
+
+/* ─── Responsive ──────────────────────────────────────────────── */
+@media (max-width: 900px) {
+    .kpi-card .kpi-number {
+        font-size: 2rem;
+    }
+    .kpi-card {
+        padding: 18px;
+    }
+    .glass-card {
+        padding: 18px;
+    }
+    .map-filter-panel {
+        width: 220px;
+        padding: 12px;
+    }
+}
+
+@media (max-width: 600px) {
+    .kpi-card .kpi-number {
+        font-size: 1.6rem;
+    }
+    .kpi-card .kpi-icon {
+        font-size: 2.5rem;
+    }
+    .map-filter-panel {
+        position: static;
+        width: 100%;
+        max-height: none;
+        border-radius: 16px;
+        margin-bottom: 12px;
+    }
+}
+
+/* ─── Scrollbar (for map filter panel, etc.) ──────────────────── */
+.map-filter-panel::-webkit-scrollbar {
+    width: 6px;
+}
+.map-filter-panel::-webkit-scrollbar-thumb {
+    background: rgba(0, 0, 0, 0.15);
+    border-radius: 4px;
+}
+
+/* ─── Performance Cards ───────────────────────────────────────── */
+.perf-card {
+    background: rgba(255, 255, 255, 0.55);
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    border-radius: 16px;
+    box-shadow: 0 12px 35px rgba(4, 30, 45, 0.2);
+    padding: 20px;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.perf-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 16px 40px rgba(4, 30, 45, 0.25);
+}
+
+/* ─── Summary Stat Cards ──────────────────────────────────────── */
+.stat-card {
+    background: rgba(255, 255, 255, 0.45);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid rgba(255, 255, 255, 0.5);
+    border-radius: 14px;
+    box-shadow: 0 8px 25px rgba(4, 30, 45, 0.15);
+    padding: 16px 20px;
+    text-align: center;
+}
+.stat-card .stat-value {
+    font-size: 1.8rem;
+    font-weight: 800;
+    color: #1e3a8a;
+    line-height: 1;
+}
+.stat-card .stat-label {
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: #3a4a63;
+    margin-top: 6px;
 }

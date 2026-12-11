@@ -21,6 +21,11 @@ module.exports = {
     jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
     uploadDir: process.env.UPLOAD_DIR || 'uploads',
     maxImageCount: 5,
+    cloudinary: {
+        cloudName: process.env.CLOUDINARY_CLOUD_NAME || '',
+        apiKey: process.env.CLOUDINARY_API_KEY || '',
+        apiSecret: process.env.CLOUDINARY_API_SECRET || '',
+    },
 };
 console.log('Configuration loaded:', {
     port: module.exports.port,

@@ -8,7 +8,9 @@ const config = require('../config/config');
  */
 function authMiddleware(req, res, next) {
     const header = req.headers.authorization || '';
-    const token = header.startsWith('Bearer ') ? header.slice(7) : null;
+    const bearerToken = header.startsWith('Bearer ') ? header.slice(7) : null;
+    // Allow query token specifically for EventSource (SSE) connections that cannot set headers.
+    const token = bearerToken || (req.path === '/stream' && typeof req.query.token === 'string' ? req.query.token : null);
 
     if (!token) {
         return res.status(401).json({ success: false, error: 'Authentication required' });

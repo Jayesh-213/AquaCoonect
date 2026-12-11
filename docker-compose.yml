@@ -12,7 +12,7 @@ services:
       - postgres_data:/var/lib/postgresql/data
       - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
     ports:
-      - "5432:5432"
+      - "5433:5432"
 
   redis:
     image: redis:7-alpine
@@ -36,7 +36,7 @@ services:
   ml-service:
     build: ./ml-service
     ports:
-      - "5000:5000"
+      - "5001:5000"
     environment:
       OPENWEATHER_API_KEY: ${OPENWEATHER_API_KEY}
       MODEL_PATH: /app/models

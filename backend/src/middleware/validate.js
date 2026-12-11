@@ -89,9 +89,9 @@ const validateRespondToComplaint = [
  */
 const validateListComplaints = [
   query('sort_by').optional().isIn(['priority', 'recent']).withMessage('Invalid sort_by value'),
-  query('status').optional().isIn(['pending', 'in_progress', 'resolved']).withMessage('Invalid status value'),
+  query('status').optional().isIn(['pending', 'in_progress', 'resolved', 'closed']).withMessage('Invalid status value'),
   query('page').optional().isInt({ min: 1 }).withMessage('Page must be a positive integer').toInt(),
-  query('limit').optional().isInt({ min: 1, max: 100 }).withMessage('Limit must be between 1 and 100').toInt(),
+  query('limit').optional().isInt({ min: 1, max: 1000 }).withMessage('Limit must be between 1 and 1000').toInt(),
   handleValidationErrors
 ];
 
@@ -101,7 +101,7 @@ const validateListComplaints = [
 const validateUpdateStatus = [
   body('status')
     .notEmpty().withMessage('Status is required')
-    .isIn(['pending', 'in_progress', 'resolved']).withMessage('Invalid status'),
+    .isIn(['pending', 'in_progress', 'resolved', 'closed']).withMessage('Invalid status'),
   handleValidationErrors
 ];
 
